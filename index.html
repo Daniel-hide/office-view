@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>사무실</title>
+<meta name="robots" content="noindex, nofollow">
+<script>
+// ── 설정: 아래 값만 고치고 저장한 다음 Chrome에서 새로고침하세요. ──
+const 설정 = {
+  키: 184, // 직원 한 칸의 높이. 사무실.png 원본 기준 픽셀입니다.
+  출입문: { x: 887, y: 674 }, // 출근할 때 나타나고 퇴근할 때 사라지는 위치입니다.
+  // 말풍선에 무작위로 나오는 문장. []로 비우면 말풍선을 끕니다.
+  '말 목록': ['자료 정리 끝났어요', '잠깐 쉬었다 할게요', '문의 답장 보냈어요', '점심 뭐 먹을까요'],
+  직원: [
+    // 직원 한 명에 한 줄. 이름은 PNG 파일 이름의 앞부분과 같아야 합니다.
+    // 화면을 눌러 복사한 x, y를 자리, 커피, '점심 자리'에 적으세요. 좌표는 발바닥의 가운데입니다.
+    { 이름: '댄', 자리: { x: 447, y: 674 }, 커피: { x: 1334, y: 674 }, '점심 자리': { x: 1568, y: 674 } },
+    // { 이름: '수진', 자리: { x: 0, y: 0 }, 커피: { x: 0, y: 0 }, '점심 자리': { x: 0, y: 0 } },
+  ],
+};
+</script>
+<style>
+:root{color-scheme:dark;font:14px/1.4 system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#101c2c;color:#fff;overflow:hidden}
+main{height:100vh;height:100dvh;display:grid;place-items:center}
+canvas{display:block;cursor:crosshair;touch-action:manipulation}
+[hidden]{display:none!important}
+#toolbar{position:fixed;z-index:1;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:calc(100vw - 16px);padding:6px 10px;border-radius:9px;background:#132740ee;box-shadow:0 1px 6px #0005}
+#toolbar label{white-space:nowrap}
+#coords{width:18ch;max-width:33vw;border:1px solid #8da8c6;border-radius:5px;padding:3px 5px;background:#1c3554;color:white;font:inherit}
+#status{font-size:12px;min-width:3em}
+#notice{position:fixed;top:64px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;padding:12px;background:#132740;border-radius:8px}
+</style>
+</head>
+<body>
+<div id="toolbar">
+  <label for="coords">좌표 보기</label>
+  <input id="coords" placeholder="그림을 누르세요" readonly>
+  <span id="status" role="status"></span>
+</div>
+<main><canvas id="office" aria-label="직원들이 움직이는 사무실 그림" hidden></canvas></main>
+<p id="notice" role="status">사무실 그림을 불러오는 중입니다.</p>
+<script>
+'use strict';
+const FRAMES=8, FPS=8, COFFEE_MS=10000, SPEECH_MS=5000;
+const speechLines=설정['말 목록'].map(line=>String(line).trim()).filter(Boolean);
+const HEIGHT=Math.max(1,Number(설정.키)||110), SPEED=HEIGHT*.7;
+const canvas=document.querySelector('#office');
+const ctx=canvas.getContext('2d');
+// 투명 스프라이트를 섞는 보조 캔버스는 한 번만 만들고 모든 직원이 재사용합니다.
+const blendCanvas=document.createElement('canvas');
+blendCanvas.width=blendCanvas.height=1;
+const blendCtx=blendCanvas.getContext('2d');
+const coords=document.querySelector('#coords');
+const status=document.querySelector('#status');
+const notice=document.querySelector('#notice');
+let background, scaleX=1, scaleY=1, hitOrder=[], dutyMode=null;
+// 주소 끝에 ?h=12.5 를 붙이면 12시 30분으로 고정합니다. 없으면 컴퓨터 시각을 사용합니다.
+const hourParam=new URLSearchParams(location.search).get('h');
+const testHour=hourParam?.trim() ? Number(hourParam) : NaN;
+const fixedHour=Number.isFinite(testHour) && testHour>=0 && testHour<24 ? testHour : null;
+
+function png(name) {
+  return new Promise(resolve=>{
+    const image=new Image();
+    image.onload=()=>resolve(image);
+    image.onerror=()=>resolve(null);
+    // <img>와 같은 방식으로 읽으므로 file://에서도 fetch 또는 서버가 필요 없습니다.
+    image.src='./'+encodeURIComponent(name)+'.png';
+  });
+}
+async function sprite(name,kind) {
+  let img=await png(`${name}_${kind}`);
+  // 예전에 만든 파일 이름도 인식합니다. _커피.png가 우선입니다.
+  if (!img && kind==='커피') img=await png(`${name}_마시기`);
+  return img && img.naturalWidth>=FRAMES && img.naturalWidth%FRAMES===0 ? img : null;
+}
+function shuffle(n) {
+  const list=Array.from({length:n},(_,i)=>i);
+  for (let i=n-1;i>0;i--) {
+    const j=Math.floor(Math.random()*(i+1));
+    [list[i],list[j]]=[list[j],list[i]];
+  }
+  return list;
+}
+const initialOrder=shuffle(설정.직원.length);
+const people=설정.직원.map((entry,i)=>({
+  ...entry, i, sprites:{}, phase:0, since:0, until:0,
+  dutyRoute:null, lunchSeat:entry['점심 자리'] ?? entry.커피,
+  nextSpeech:Infinity, speechUntil:0, bubble:null,
+  walkMs:1000*Math.hypot(entry.커피.x-entry.자리.x,entry.커피.y-entry.자리.y)/SPEED,
+  firstMs:25000+25000*(initialOrder[i]+Math.random())/설정.직원.length,
+}));
+for (const p of people) for (const kind of ['일하기','걷기','커피']) {
+  sprite(p.이름,kind).then(img=>{ p.sprites[kind]=img; });
+}
+
+// 0: 일하기, 1: 커피 자리로 걷기, 2: 커피 마시기, 3: 자리로 돌아오기
+function position(p,now) {
+  while (now>=p.until) {
+    p.phase=(p.phase+1)%4; p.since=p.until;
+    p.until+=p.phase===0 ? 25000+25000*Math.random() : p.phase===2 ? COFFEE_MS : p.walkMs;
+  }
+  const walking=p.phase===1 || p.phase===3;
+  const from=p.phase<2 ? p.자리 : p.커피;
+  const to=p.phase<2 ? p.커피 : p.자리;
+  const t=walking ? Math.min(1,(now-p.since)/p.walkMs) : 0;
+  return {
+    x:from.x+(to.x-from.x)*t, y:from.y+(to.y-from.y)*t,
+    kind:walking ? '걷기' : p.phase===2 ? '커피' : '일하기',
+    flip:walking && to.x<from.x,
+  };
+}
+function localHour() {
+  if (fixedHour!==null) return fixedHour;
+  const clock=new Date();
+  return clock.getHours()+clock.getMinutes()/60+clock.getSeconds()/3600;
+}
+function dutyAt(hour) {
+  // 퇴근을 다시 켜려면 아래 줄의 주석을 해제하세요.
+  // if (hour<9 || hour>=18) return 'off';
+  return hour>=12 && hour<13 ? 'lunch' : 'work';
+}
+function startWork(p,now) {
+  p.phase=0; p.since=now; p.until=now+p.firstMs;
+}
+function startDuty(p,mode,from,now) {
+  const to=mode==='off' ? 설정.출입문 : mode==='lunch' ? p.lunchSeat : p.자리;
+  const duration=from ? 1000*Math.hypot(to.x-from.x,to.y-from.y)/SPEED : 0;
+  p.dutyRoute=duration>0 ? {from,to,start:now,end:now+duration} : null;
+  if (mode==='work' && !p.dutyRoute) startWork(p,now);
+  else p.since=now;
+}
+function dutyPosition(p,now,mode) {
+  const route=p.dutyRoute;
+  if (route && now<route.end) {
+    const t=(now-route.start)/(route.end-route.start);
+    return {
+      x:route.from.x+(route.to.x-route.from.x)*t,
+      y:route.from.y+(route.to.y-route.from.y)*t,
+      kind:'걷기', flip:route.to.x<route.from.x,
+    };
+  }
+  if (route) {
+    p.dutyRoute=null;
+    if (mode==='work') startWork(p,route.end);
+    else p.since=route.end;
+  }
+  if (mode==='off') return null;
+  if (mode==='lunch') return {...p.lunchSeat,kind:'커피',flip:false};
+  return position(p,now);
+}
+function syncDuty(now,hour) {
+  const mode=dutyAt(hour);
+  if (mode===dutyMode) return;
+  for (const p of people) {
+    let from=null;
+    if (dutyMode!==null) {
+      from=dutyPosition(p,now,dutyMode);
+      if (!from && mode!=='off') from=설정.출입문;
+    } else if (mode==='lunch') from=p.자리;
+    else if (mode==='work' && hour>=9 && hour<9+1/60) from=설정.출입문;
+    startDuty(p,mode,from,now);
+    if ((dutyMode===null || dutyMode==='off') && mode!=='off') scheduleSpeech(p,now);
+  }
+  dutyMode=mode;
+}
+function scheduleSpeech(p,now) {
+  p.nextSpeech=speechLines.length ? now+40000+40000*Math.random() : Infinity;
+}
+function showSpeech(p,now) {
+  if (!speechLines.length) return;
+  const text=speechLines[Math.floor(Math.random()*speechLines.length)];
+  p.bubble=layoutSpeech(text);
+  p.speechUntil=now+SPEECH_MS;
+  scheduleSpeech(p,now);
+}
+function layoutSpeech(text) {
+  const pad=10, maxWidth=Math.max(1,Math.min(400,background.naturalWidth-2*pad-8));
+  const lines=[];
+  ctx.save();
+  ctx.font='500 14px system-ui, sans-serif';
+  for (const paragraph of text.split(/\r?\n/)) {
+    let line='';
+    for (const token of paragraph.split(/\s+/).filter(Boolean)) {
+      const joined=line ? `${line} ${token}` : token;
+      if (ctx.measureText(joined).width<=maxWidth) { line=joined; continue; }
+      if (line) { lines.push(line); line=''; }
+      for (const char of token) {
+        if (line && ctx.measureText(line+char).width>maxWidth) { lines.push(line); line=''; }
+        line+=char;
+      }
+    }
+    lines.push(line);
+  }
+  const width=Math.ceil(Math.max(...lines.map(line=>ctx.measureText(line).width)))+2*pad;
+  ctx.restore();
+  return {lines,width,height:lines.length*18+12};
+}
+function drawSpeech(p,now) {
+  if (!p.bubble || now>=p.speechUntil) return;
+  const {lines,width,height}=p.bubble;
+  const {x,top}=p.label;
+  const left=Math.max(4,Math.min(background.naturalWidth-width-4,x-width/2));
+  const y=Math.max(4,top-height-9);
+  const tailX=Math.max(left+10,Math.min(left+width-10,x));
+  ctx.save();
+  ctx.fillStyle='#fff'; ctx.strokeStyle='#52627a'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.roundRect(left,y,width,height,8); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(tailX-5,y+height-.5);
+  ctx.lineTo(tailX,y+height+6); ctx.lineTo(tailX+5,y+height-.5);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#172c49'; ctx.font='500 14px system-ui, sans-serif';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  lines.forEach((line,i)=>ctx.fillText(line,left+width/2,y+15+i*18));
+  ctx.restore();
+}
+function blendFrames(image,frame,mix,w,h) {
+  if (blendCanvas.width<w) blendCanvas.width=w;
+  if (blendCanvas.height<h) blendCanvas.height=h;
+  blendCtx.clearRect(0,0,blendCanvas.width,blendCanvas.height);
+  blendCtx.globalCompositeOperation='source-over';
+  blendCtx.globalAlpha=1-mix;
+  blendCtx.drawImage(image,frame*w,0,w,h,0,0,w,h);
+  // 투명도까지 두 프레임의 비율대로 더해 겹치는 몸통이 흐려지지 않게 합니다.
+  blendCtx.globalCompositeOperation='lighter';
+  blendCtx.globalAlpha=mix;
+  blendCtx.drawImage(image,((frame+1)%FRAMES)*w,0,w,h,0,0,w,h);
+  blendCtx.globalAlpha=1;
+  blendCtx.globalCompositeOperation='source-over';
+}
+function drawPerson(p,pose,now) {
+  const {x,y,kind,flip}=pose;
+  const image=p.sprites[kind];
+  let labelY=y-HEIGHT-5;
+  if (image) {
+    const sw=image.naturalWidth/FRAMES, sh=image.naturalHeight;
+    const dw=sw*HEIGHT/sh;
+    const progress=Math.max(0,now-p.since)*FPS/1000;
+    const frameNumber=Math.floor(progress), frame=frameNumber%FRAMES;
+    const walking=kind==='걷기';
+    // 호흡은 3.6초마다 0~1.6%로, 발 위치는 그대로 둡니다.
+    const breathing=walking ? 1 : 1+.008*(1-Math.cos((now/3600+p.i*.137)*2*Math.PI));
+    // 걷기 8칸에 두 걸음: 한 걸음마다 키의 약 1%만큼 위아래로 움직입니다.
+    const lift=walking ? HEIGHT*.005*(1-Math.cos(progress*Math.PI/2)) : 0;
+    const feetY=y-lift, dh=HEIGHT*breathing;
+    labelY=feetY-dh-5;
+    p.bodyHit={left:x-dw/2,right:x+dw/2,top:feetY-dh,bottom:feetY};
+    ctx.save();
+    ctx.translate(x,feetY);
+    if (flip) ctx.scale(-1,1);
+    if (walking) {
+      ctx.drawImage(image,frame*sw,0,sw,sh,-dw/2,-dh,dw,dh);
+    } else {
+      const fraction=progress-frameNumber;
+      const mix=fraction*fraction*(3-2*fraction);
+      blendFrames(image,frame,mix,sw,sh);
+      ctx.drawImage(blendCanvas,0,0,sw,sh,-dw/2,-dh,dw,dh);
+    }
+    ctx.restore();
+  } else {
+    const radius=HEIGHT*.22;
+    ctx.beginPath(); ctx.arc(x,y-radius,radius,0,2*Math.PI);
+    ctx.fillStyle=['#eb852a','#489caa','#967bd0'][p.i%3]; ctx.fill();
+    ctx.strokeStyle='#192c46'; ctx.lineWidth=2; ctx.stroke();
+    labelY=y-radius*2-5;
+    p.bodyHit={left:x-radius,right:x+radius,top:y-radius*2,bottom:y};
+  }
+  ctx.font='600 13px system-ui, sans-serif';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  const labelW=ctx.measureText(p.이름).width+12;
+  const labelX=Math.max(labelW/2,Math.min(background.naturalWidth-labelW/2,x));
+  labelY=Math.max(19,labelY);
+  ctx.fillStyle='#172c49';
+  ctx.fillRect(labelX-labelW/2,labelY-18,labelW,18);
+  ctx.fillStyle='white'; ctx.fillText(p.이름,labelX,labelY-9);
+  p.label={x:labelX,left:labelX-labelW/2,right:labelX+labelW/2,top:labelY-18,bottom:labelY};
+}
+function render(now) {
+  ctx.setTransform(scaleX,0,0,scaleY,0,0);
+  ctx.drawImage(background,0,0);
+  syncDuty(now,localHour());
+  const ordered=people.map(p=>({p,pose:dutyPosition(p,now,dutyMode)}))
+    .filter(({pose})=>pose!==null)
+    .sort((a,b)=>a.pose.y-b.pose.y || a.p.i-b.p.i);
+  for (const {p,pose} of ordered) {
+    if (now>=p.nextSpeech) showSpeech(p,now);
+    drawPerson(p,pose,now);
+  }
+  hitOrder=ordered.map(({p})=>p);
+  for (const p of hitOrder) drawSpeech(p,now);
+  requestAnimationFrame(render);
+}
+function resize() {
+  if (!background) return;
+  const w=background.naturalWidth, h=background.naturalHeight;
+  const box=document.querySelector('main').getBoundingClientRect();
+  const fit=Math.min(box.width/w,box.height/h);
+  canvas.style.width=`${w*fit}px`; canvas.style.height=`${h*fit}px`;
+  const dpr=window.devicePixelRatio||1;
+  canvas.width=Math.max(1,Math.round(w*fit*dpr));
+  canvas.height=Math.max(1,Math.round(h*fit*dpr));
+  scaleX=canvas.width/w; scaleY=canvas.height/h;
+}
+window.addEventListener('resize',resize);
+
+function copyFallback() {
+  coords.focus(); coords.select();
+  try { return document.execCommand('copy'); }
+  catch { return false; }
+}
+canvas.addEventListener('click',async e=>{
+  if (!background) return;
+  const r=canvas.getBoundingClientRect();
+  const pixel=(n,max)=>Math.max(0,Math.min(max-1,Math.floor(n*max)));
+  const x=pixel((e.clientX-r.left)/r.width,background.naturalWidth);
+  const y=pixel((e.clientY-r.top)/r.height,background.naturalHeight);
+  const inside=box=>box && x>=box.left && x<=box.right && y>=box.top && y<=box.bottom;
+  for (let i=hitOrder.length-1;i>=0;i--) {
+    const p=hitOrder[i];
+    if (inside(p.bodyHit) || inside(p.label)) { showSpeech(p,performance.now()); break; }
+  }
+  const text=`x: ${x}, y: ${y}`;
+  coords.value=text;
+  let ok=false;
+  try {
+    if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); ok=true; }
+  } catch { /* 접근이 차단되면 다른 브라우저 복사 방식 시도 */ }
+  if (coords.value!==text) return;
+  if (!ok) ok=copyFallback();
+  status.textContent=ok ? '복사됨' : '선택됨 · Ctrl+C로 복사';
+});
+
+(async()=>{
+  background=await png('사무실');
+  if (!background) {
+    notice.textContent='사무실.png를 찾지 못했어요. 사무실.html과 같은 폴더에 넣고 새로고침하세요.';
+    return;
+  }
+  canvas.hidden=false; notice.hidden=true; resize();
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>
