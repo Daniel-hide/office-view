@@ -32,9 +32,11 @@ canvas{display:block;cursor:crosshair;touch-action:manipulation}
 #coords{width:18ch;max-width:33vw;border:1px solid #8da8c6;border-radius:5px;padding:3px 5px;background:#1c3554;color:white;font:inherit}
 #status{font-size:12px;min-width:3em}
 #notice{position:fixed;top:64px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;padding:12px;background:#132740;border-radius:8px}
+#view-report{position:fixed;z-index:2;right:12px;top:12px;border:1px solid #a96d38;border-radius:8px;background:#ffc487;color:#2a180c;padding:8px 12px;font:700 14px system-ui,sans-serif;text-decoration:none}#view-report:focus-visible{outline:2px solid white;outline-offset:3px}@media(max-width:590px){#view-report{top:55px}}
 </style>
 </head>
 <body>
+<a id="view-report" href="./report.html">댄 보고서</a>
 <div id="toolbar">
   <label for="coords">좌표 보기</label>
   <input id="coords" placeholder="그림을 누르세요" readonly>
