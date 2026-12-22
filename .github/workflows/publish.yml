@@ -2,7 +2,9 @@ name: Publish office and Dan report
 on:
   workflow_dispatch:
   schedule:
-    - cron: '30 7 * * 1-5'
+    - cron: '30 7 * * 1-5' # 16:30 KST, primary
+    - cron: '17 8 * * 1-5' # 17:17 KST, retry
+    - cron: '23 9 * * 1-5' # 18:23 KST, retry
 permissions: {}
 concurrency:
   group: office-pages
