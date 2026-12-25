@@ -25,16 +25,14 @@ const 설정 = {
 *{box-sizing:border-box}
 body{margin:0;background:#101c2c;color:#fff;overflow:hidden}
 main{height:100vh;height:100dvh;display:grid;place-items:center}
-canvas{display:block;cursor:crosshair;touch-action:manipulation}
+canvas{display:block;cursor:pointer;touch-action:manipulation}
 [hidden]{display:none!important}
-#toolbar{position:fixed;z-index:1;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:calc(100vw - 16px);padding:6px 10px;border-radius:9px;background:#132740ee;box-shadow:0 1px 6px #0005}
-#toolbar label{white-space:nowrap}
-#coords{width:18ch;max-width:33vw;border:1px solid #8da8c6;border-radius:5px;padding:3px 5px;background:#1c3554;color:white;font:inherit}
-#status{font-size:12px;min-width:3em}
+#office-zoom{position:fixed;z-index:2;left:12px;bottom:16px;border:1px solid #90b6de;border-radius:8px;background:#d7ebff;color:#102941;padding:9px 12px;font:700 14px system-ui,sans-serif;cursor:pointer}
+#control:not(.closed)~#office-zoom{display:none}
 #notice{position:fixed;top:64px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;padding:12px;background:#132740;border-radius:8px}
 #view-report,#login-dashboard{position:fixed;z-index:2;right:12px;top:12px;border:1px solid #a96d38;border-radius:8px;background:#ffc487;color:#2a180c;padding:8px 12px;font:700 14px system-ui,sans-serif;text-decoration:none}#view-report:focus-visible,#login-dashboard:focus-visible{outline:2px solid white;outline-offset:3px}#login-dashboard{top:55px;background:#d7ebff;border-color:#719dc4;color:#102941}@media(max-width:590px){#view-report{top:55px}#login-dashboard{top:98px}}
 
-#control{position:fixed;z-index:3;inset:0;display:grid;place-items:center;padding:20px;background:#091827b8;overflow:auto}#control.closed{display:none}#panel{width:min(860px,100%);max-height:calc(100dvh - 40px);overflow:auto;border:1px solid #6b859f;border-radius:18px;background:#13263c;color:#f5f8ff;box-shadow:0 24px 65px #0009;padding:24px}#panel h1{margin:0;font-size:clamp(22px,3vw,32px)}#panel .sub{color:#acc3da;margin:4px 0 22px}#panel .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}#panel .metric{border:1px solid #36516e;border-radius:13px;padding:16px;background:#1c3552}#panel .metric strong{display:block;font-size:clamp(24px,3vw,38px);line-height:1.2;font-variant-numeric:tabular-nums;margin:8px 0}#panel .metric small{color:#bad0e4}#panel h2{font-size:18px;margin:24px 0 8px}#panel .actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px}#panel a,#panel button,#open-control{border:1px solid #90b6de;border-radius:8px;background:#d7ebff;color:#102941;padding:9px 12px;font:700 14px system-ui,sans-serif;text-decoration:none;cursor:pointer}#panel .hint{color:#b8cde0;font-size:13px}#open-control{position:fixed;z-index:3;left:12px;top:12px}#control:not(.closed)~#open-control{display:none}@media(max-width:640px){#panel .grid{grid-template-columns:1fr 1fr}#panel{padding:17px}#panel .metric:last-child{grid-column:1/-1}#toolbar{top:auto;bottom:8px}#view-report{top:12px}#login-dashboard{top:55px}}
+#control{position:fixed;z-index:3;inset:0;display:grid;place-items:center;padding:20px;background:#091827b8;overflow:auto}#control.closed{display:none}#panel{width:min(860px,100%);max-height:calc(100dvh - 40px);overflow:auto;border:1px solid #6b859f;border-radius:18px;background:#13263c;color:#f5f8ff;box-shadow:0 24px 65px #0009;padding:24px}#panel h1{margin:0;font-size:clamp(22px,3vw,32px)}#panel .sub{color:#acc3da;margin:4px 0 22px}#panel .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}#panel .metric{border:1px solid #36516e;border-radius:13px;padding:16px;background:#1c3552}#panel .metric strong{display:block;font-size:clamp(24px,3vw,38px);line-height:1.2;font-variant-numeric:tabular-nums;margin:8px 0}#panel .metric small{color:#bad0e4}#panel h2{font-size:18px;margin:24px 0 8px}#panel .actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px}#panel a,#panel button,#open-control{border:1px solid #90b6de;border-radius:8px;background:#d7ebff;color:#102941;padding:9px 12px;font:700 14px system-ui,sans-serif;text-decoration:none;cursor:pointer}#panel .hint{color:#b8cde0;font-size:13px}#open-control{position:fixed;z-index:3;left:12px;top:12px}#control:not(.closed)~#open-control{display:none}@media(max-width:640px){#panel .grid{grid-template-columns:1fr 1fr}#panel{padding:17px}#panel .metric:last-child{grid-column:1/-1}#view-report{top:12px}#login-dashboard{top:55px}}
 /* Public control room */
 #control{padding:clamp(12px,4vw,48px);background:radial-gradient(ellipse at 85% 5%,#22414bd4,transparent 55%),#080e18db;backdrop-filter:blur(5px)}
 #panel{width:min(980px,100%);padding:clamp(18px,4vw,42px);max-height:calc(100dvh - clamp(24px,8vw,96px));border-color:#354956;border-radius:24px;background:linear-gradient(145deg,#162633,#101922 64%);box-shadow:0 30px 100px #0009}
@@ -56,14 +54,9 @@ canvas{display:block;cursor:crosshair;touch-action:manipulation}
 </head>
 <body>
 <a id="view-report" href="./report.html">댄 보고서</a>
-<a id="login-dashboard" href="https://office-private-production.up.railway.app/" rel="noopener noreferrer">로그인 · 대시보드</a>
-<div id="toolbar">
-  <label for="coords">좌표 보기</label>
-  <input id="coords" placeholder="그림을 누르세요" readonly>
-  <span id="status" role="status"></span>
-</div>
-
-<section id="control" role="dialog" aria-modal="true" aria-labelledby="control-title"><div id="panel"><h1 id="control-title">사무실 중앙관리</h1><p class="sub">댄의 공개 보고와 포크의 계획 점검</p><div class="grid"><div class="metric"><span>댄 마지막 보고</span><strong id="dan-time">확인 중</strong><small id="dan-date">공개 보고서 기준</small></div><div class="metric"><span>댄 보고 항목</span><strong id="dan-count">–</strong><small>최근 공개 보고서의 기사 링크 수</small></div><div class="metric"><span>포크 계획 이력</span><strong>로그인 필요</strong><small>포크의 개인 계획 집계</small></div></div><h2>댄 · 경제·증시</h2><p id="dan-state" class="hint">보고서 시각을 확인하고 있습니다.</p><div class="actions"><a href="./report.html">최신 보고서 열기</a><a href="https://github.com/Daniel-hide/dan-agent-office/actions" rel="noopener noreferrer">실행 기록 확인</a></div><h2>포크 · 계획 점검</h2><p class="hint">계획·완료 이력은 공개 웹에서 읽지 않습니다. 포크와의 개인 Discord DM에서 <b>오늘 보고</b> 또는 <b>어제 보고</b>를 보내면 저장된 기록에 근거한 보고를 받을 수 있습니다.</p><div class="actions"><button type="button" data-copy="오늘 보고">‘오늘 보고’ 복사</button><button type="button" data-copy="어제 보고">‘어제 보고’ 복사</button><a href="https://github.com/Daniel-hide/fork-agent/blob/main/README.md" rel="noopener noreferrer">포크 사용법</a></div><p id="copy-result" class="hint" role="status"></p><div class="actions"><button type="button" id="close-control">사무실 그림 보기</button><a data-login href="https://office-private-production.up.railway.app/" rel="noopener noreferrer">로그인 · 대시보드</a></div></div></section><button type="button" id="open-control">중앙관리 열기</button>
+<a id="login-dashboard" href="https://office-private-production.up.railway.app/">로그인 · 대시보드</a>
+<section id="control" role="dialog" aria-modal="true" aria-labelledby="control-title"><div id="panel"><h1 id="control-title">사무실 중앙관리</h1><p class="sub">댄의 공개 보고와 포크의 계획 점검</p><div class="grid"><div class="metric"><span>댄 마지막 보고</span><strong id="dan-time">확인 중</strong><small id="dan-date">공개 보고서 기준</small></div><div class="metric"><span>댄 보고 항목</span><strong id="dan-count">–</strong><small>최근 공개 보고서의 기사 링크 수</small></div><div class="metric"><span>포크 계획 이력</span><strong>로그인 필요</strong><small>포크의 개인 계획 집계</small></div></div><h2>댄 · 경제·증시</h2><p id="dan-state" class="hint">보고서 시각을 확인하고 있습니다.</p><div class="actions"><a href="./report.html">최신 보고서 열기</a><a href="https://github.com/Daniel-hide/dan-agent-office/actions" rel="noopener noreferrer">실행 기록 확인</a></div><h2>포크 · 계획 점검</h2><p class="hint">계획·완료 이력은 공개 웹에서 읽지 않습니다. 포크와의 개인 Discord DM에서 <b>오늘 보고</b> 또는 <b>어제 보고</b>를 보내면 저장된 기록에 근거한 보고를 받을 수 있습니다.</p><div class="actions"><button type="button" data-copy="오늘 보고">‘오늘 보고’ 복사</button><button type="button" data-copy="어제 보고">‘어제 보고’ 복사</button><a href="https://github.com/Daniel-hide/fork-agent/blob/main/README.md" rel="noopener noreferrer">포크 사용법</a></div><p id="copy-result" class="hint" role="status"></p><div class="actions"><button type="button" id="close-control">사무실 그림 보기</button><a data-login href="https://office-private-production.up.railway.app/">로그인 · 대시보드</a></div></div></section><button type="button" id="open-control">중앙관리 열기</button>
+<button type="button" id="office-zoom" aria-pressed="true">전체 사무실 보기</button>
 <main><canvas id="office" aria-label="댄과 포크가 움직이는 사무실 그림" hidden></canvas></main>
 <p id="notice" role="status">사무실 그림을 불러오는 중입니다.</p>
 <script>
@@ -77,10 +70,9 @@ const ctx=canvas.getContext('2d');
 const blendCanvas=document.createElement('canvas');
 blendCanvas.width=blendCanvas.height=1;
 const blendCtx=blendCanvas.getContext('2d');
-const coords=document.querySelector('#coords');
-const status=document.querySelector('#status');
 const notice=document.querySelector('#notice');
 let background, scaleX=1, scaleY=1, hitOrder=[], dutyMode=null;
+let deskView=true, view={left:0,top:0,width:1,height:1};
 // 주소 끝에 ?h=12.5 를 붙이면 12시 30분으로 고정합니다. 없으면 컴퓨터 시각을 사용합니다.
 const hourParam=new URLSearchParams(location.search).get('h');
 const testHour=hourParam?.trim() ? Number(hourParam) : NaN;
@@ -356,7 +348,7 @@ function drawPerson(p,pose,now) {
   p.label={x:labelX,left:labelX-labelW/2,right:labelX+labelW/2,top:labelY-18,bottom:labelY};
 }
 function render(now) {
-  ctx.setTransform(scaleX,0,0,scaleY,0,0);
+  ctx.setTransform(scaleX,0,0,scaleY,-view.left*scaleX,-view.top*scaleY);
   ctx.drawImage(background,0,0);
   syncDuty(now,localHour());
   const ordered=people.map(p=>({p,pose:dutyPosition(p,now,dutyMode)}))
@@ -374,40 +366,41 @@ function resize() {
   if (!background) return;
   const w=background.naturalWidth, h=background.naturalHeight;
   const box=document.querySelector('main').getBoundingClientRect();
-  const fit=Math.min(box.width/w,box.height/h);
-  canvas.style.width=`${w*fit}px`; canvas.style.height=`${h*fit}px`;
+  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+  const seats=설정.직원.map(person=>person.자리);
+  const centerX=seats.reduce((sum,seat)=>sum+seat.x,0)/seats.length;
+  const feetY=Math.max(...seats.map(seat=>seat.y));
+  const cropW=deskView?Math.min(w,box.width<600?680:960):w;
+  const cropH=deskView?Math.min(h,box.width<600?520:620):h;
+  view={width:cropW,height:cropH,left:deskView?clamp(centerX-cropW/2,0,w-cropW):0,
+    top:deskView?clamp(feetY-cropH*.72,0,h-cropH):0};
+  const fit=Math.min(box.width/cropW,box.height/cropH);
+  canvas.style.width=`${cropW*fit}px`; canvas.style.height=`${cropH*fit}px`;
   const dpr=window.devicePixelRatio||1;
-  canvas.width=Math.max(1,Math.round(w*fit*dpr));
-  canvas.height=Math.max(1,Math.round(h*fit*dpr));
-  scaleX=canvas.width/w; scaleY=canvas.height/h;
+  canvas.width=Math.max(1,Math.round(cropW*fit*dpr));
+  canvas.height=Math.max(1,Math.round(cropH*fit*dpr));
+  scaleX=canvas.width/cropW; scaleY=canvas.height/cropH;
 }
 window.addEventListener('resize',resize);
 
-function copyFallback() {
-  coords.focus(); coords.select();
-  try { return document.execCommand('copy'); }
-  catch { return false; }
-}
-canvas.addEventListener('click',async e=>{
+const zoomButton=document.querySelector('#office-zoom');
+zoomButton.onclick=()=>{
+  deskView=!deskView;
+  zoomButton.setAttribute('aria-pressed',String(deskView));
+  zoomButton.textContent=deskView?'전체 사무실 보기':'댄·포크 자리 확대';
+  resize();
+};
+
+canvas.addEventListener('click',e=>{
   if (!background) return;
   const r=canvas.getBoundingClientRect();
-  const pixel=(n,max)=>Math.max(0,Math.min(max-1,Math.floor(n*max)));
-  const x=pixel((e.clientX-r.left)/r.width,background.naturalWidth);
-  const y=pixel((e.clientY-r.top)/r.height,background.naturalHeight);
+  const x=view.left+(e.clientX-r.left)/r.width*view.width;
+  const y=view.top+(e.clientY-r.top)/r.height*view.height;
   const inside=box=>box && x>=box.left && x<=box.right && y>=box.top && y<=box.bottom;
   for (let i=hitOrder.length-1;i>=0;i--) {
     const p=hitOrder[i];
     if (inside(p.bodyHit) || inside(p.label)) { showSpeech(p,performance.now()); break; }
   }
-  const text=`x: ${x}, y: ${y}`;
-  coords.value=text;
-  let ok=false;
-  try {
-    if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); ok=true; }
-  } catch { /* 접근이 차단되면 다른 브라우저 복사 방식 시도 */ }
-  if (coords.value!==text) return;
-  if (!ok) ok=copyFallback();
-  status.textContent=ok ? '복사됨' : '선택됨 · Ctrl+C로 복사';
 });
 
 (async()=>{
@@ -422,7 +415,7 @@ canvas.addEventListener('click',async e=>{
 </script>
 
 <script>
-(()=>{const control=document.querySelector('#control');document.querySelector('#close-control').onclick=()=>{control.classList.add('closed');document.querySelector('#open-control').focus()};document.querySelector('#open-control').onclick=()=>{control.classList.remove('closed');document.querySelector('#close-control').focus()};for(const button of document.querySelectorAll('[data-copy]'))button.onclick=async()=>{try{await navigator.clipboard.writeText(button.dataset.copy);document.querySelector('#copy-result').textContent=button.dataset.copy+' 복사됨 · 포크 DM에 붙여넣으세요.'}catch{document.querySelector('#copy-result').textContent='복사할 문장: '+button.dataset.copy}};fetch('./report.html',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('report unavailable');return r.text()}).then(html=>{const doc=new DOMParser().parseFromString(html,'text/html');const stamp=doc.querySelector('time[datetime]');if(!stamp)throw Error('report timestamp unavailable');const date=new Date(stamp.dateTime);if(Number.isNaN(+date))throw Error('invalid timestamp');document.querySelector('#dan-time').textContent=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date);document.querySelector('#dan-date').textContent=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(date)+' KST';document.querySelector('#dan-count').textContent=String(doc.querySelectorAll('section li').length);document.querySelector('#dan-state').textContent='마지막 공개 보고 시각과 기사 항목 수입니다. 예약 실행 시각이나 실행 성공 여부와는 다를 수 있습니다.'}).catch(()=>{document.querySelector('#dan-time').textContent='확인 불가';document.querySelector('#dan-state').textContent='보고서를 읽지 못했습니다. 최신 보고서 또는 실행 기록을 직접 확인하세요.'})})();
+(()=>{const control=document.querySelector('#control');document.querySelector('#close-control').onclick=()=>{control.classList.add('closed');document.querySelector('#office-zoom').focus()};document.querySelector('#open-control').onclick=()=>{control.classList.remove('closed');document.querySelector('#close-control').focus()};for(const button of document.querySelectorAll('[data-copy]'))button.onclick=async()=>{try{await navigator.clipboard.writeText(button.dataset.copy);document.querySelector('#copy-result').textContent=button.dataset.copy+' 복사됨 · 포크 DM에 붙여넣으세요.'}catch{document.querySelector('#copy-result').textContent='복사할 문장: '+button.dataset.copy}};fetch('./report.html',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('report unavailable');return r.text()}).then(html=>{const doc=new DOMParser().parseFromString(html,'text/html');const stamp=doc.querySelector('time[datetime]');if(!stamp)throw Error('report timestamp unavailable');const date=new Date(stamp.dateTime);if(Number.isNaN(+date))throw Error('invalid timestamp');document.querySelector('#dan-time').textContent=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date);document.querySelector('#dan-date').textContent=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(date)+' KST';document.querySelector('#dan-count').textContent=String(doc.querySelectorAll('section li').length);document.querySelector('#dan-state').textContent='마지막 공개 보고 시각과 기사 항목 수입니다. 예약 실행 시각이나 실행 성공 여부와는 다를 수 있습니다.'}).catch(()=>{document.querySelector('#dan-time').textContent='확인 불가';document.querySelector('#dan-state').textContent='보고서를 읽지 못했습니다. 최신 보고서 또는 실행 기록을 직접 확인하세요.'})})();
 </script>
 </body>
 </html>
